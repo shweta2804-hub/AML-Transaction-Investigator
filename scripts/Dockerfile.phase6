@@ -1,0 +1,3 @@
+FROM aml-py4
+COPY scripts/requirements_phase6.txt /app/scripts/requirements_phase6.txt
+RUN pip install --no-cache-dir -r /app/scripts/requirements_phase6.txt

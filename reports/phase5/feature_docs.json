@@ -1,0 +1,40 @@
+{
+  "used_numeric": [
+    "amount_received",
+    "amount_paid",
+    "log_amount_received",
+    "log_amount_paid",
+    "amount_ratio",
+    "currency_match",
+    "hour",
+    "day",
+    "dayofweek",
+    "sender_prior_count",
+    "sender_prior_sum",
+    "sender_prior_mean",
+    "sender_prior_sameday_count",
+    "receiver_prior_count",
+    "receiver_prior_sum",
+    "receiver_prior_mean",
+    "receiver_prior_sameday_count",
+    "from_bank_prior_count",
+    "to_bank_prior_count"
+  ],
+  "used_categorical_onehot": [
+    "payment_format",
+    "payment_currency",
+    "receiving_currency"
+  ],
+  "excluded": [
+    "from_account",
+    "from_bank",
+    "is_duplicate",
+    "is_laundering",
+    "timestamp",
+    "to_account",
+    "to_bank",
+    "txn_id"
+  ],
+  "impute": "median (train)",
+  "scale": "standard (train)"
+}

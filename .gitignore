@@ -1,0 +1,61 @@
+# ---- Large data & generated artifacts (NEVER commit) ----
+data/*
+!data/SOURCES.md
+models/
+*.parquet
+*.npz
+*.pt
+*.pkl
+
+# Large generated report artifact (113 MB)
+reports/phase3/pr_curves.csv
+reports/phase5/pr_curves.csv
+
+# ---- Python virtual environments ----
+.venv/
+.venv311/
+venv/
+env/
+
+# ---- Python cache ----
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ---- Secrets / environment ----
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+id_rsa*
+*credentials*
+*secret*.json
+kaggle.json
+
+# ---- Logs & temporary files ----
+*.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- Editor / agent metadata ----
+.cloud-attachments/
+.freebuff/
+.vscode/
+.idea/
+
+# ---- OS ----
+$RECYCLE.BIN/

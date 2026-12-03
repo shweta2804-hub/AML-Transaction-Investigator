@@ -1,0 +1,17 @@
+{
+  "alerts_a": 2656,
+  "alerts_b": 228841,
+  "intersection": 750,
+  "only_a": 1906,
+  "only_b": 228091,
+  "union_alerts": 230747,
+  "tp_a": 557,
+  "tp_b": 580,
+  "tp_intersection": 146,
+  "tp_only_a": 411,
+  "tp_only_b": 434,
+  "tp_union": 991,
+  "total_positives": 1546,
+  "union_recall": 0.6410090556274256,
+  "note": "Statistical overlap only; genuine complementarity requires tp_only_a > 0 (anomaly catches positives XGBoost misses)."
+}

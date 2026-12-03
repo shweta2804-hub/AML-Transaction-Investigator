@@ -1,0 +1,12 @@
+{
+  "champion": "A_xgb",
+  "champion_weights": {
+    "xgb": 1.0
+  },
+  "category_cuts": [
+    50.0,
+    75.0,
+    90.0
+  ],
+  "note": "Weights/thresholds on validation only; test untouched for tuning."
+}

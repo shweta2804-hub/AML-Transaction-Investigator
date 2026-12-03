@@ -1,0 +1,10 @@
+model,k,tp,precision,recall,total_alerts
+isolation_forest,100,0,0.0,0.0,100
+isolation_forest,500,0,0.0,0.0,500
+isolation_forest,1000,0,0.0,0.0,1000
+local_outlier_factor,100,0,0.0,0.0,100
+local_outlier_factor,500,10,0.02,0.00646830530401035,500
+local_outlier_factor,1000,12,0.012,0.007761966364812419,1000
+robust_zscore,100,0,0.0,0.0,100
+robust_zscore,500,0,0.0,0.0,500
+robust_zscore,1000,0,0.0,0.0,1000
