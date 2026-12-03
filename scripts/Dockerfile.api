@@ -1,0 +1,3 @@
+FROM aml-py8
+COPY scripts/requirements_api.txt /app/scripts/requirements_api.txt
+RUN pip install --no-cache-dir -r /app/scripts/requirements_api.txt

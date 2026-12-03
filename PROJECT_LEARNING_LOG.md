@@ -478,6 +478,63 @@ Each entry uses the mandatory format: What / Why / Why now / Technologies / Actu
 
 ---
 
+### Task 18 — Phase 7: PostgreSQL Integration — **DONE** (verified 2026-12-03)
+
+- **What we did:** Stood up a local PostgreSQL 16 (Docker Compose, named volume, healthcheck, env-driven, `.env.example` placeholders), SQLAlchemy 2.0 models + Alembic `0001_initial` migration, a chunked/idempotent ingestion pipeline (`scripts/ingest_phase7.py`), a validation report (`scripts/validate_phase7.py`), and 10 isolated tests (`tests/test_phase7.py`, DB `aml_test`). `db/`, `alembic/`, `docker-compose.yml`, `scripts/Dockerfile.phase7`, `docs/phase7_postgresql.md`, `reports/phase7/`.
+- **Why it was necessary:** Master guide §9 needs a persistent relational store for serving/cases/audit; connects Phases 1–6 outputs to a queryable DB.
+- **Why at this stage:** All upstream artifacts (Ph1 Parquet, Ph6 scores) exist; DB is the serving layer before any API/agent work.
+- **Technologies/concepts:** PostgreSQL 16, Docker Compose, SQLAlchemy 2.0, Alembic, psycopg2 `execute_values` upsert, ON CONFLICT idempotency, chunked Parquet reads, FK integrity. (Primer §3.11.)
+- **Actual output & meaning (verified by SQL count(*) + validation):**
+  - Row counts source==DB: accounts 518,581; transactions 5,078,345; risk scores 735,211; labels 5,078,345 (inserted==source, skipped 0).
+  - Duplicates kept: 9 transactions; 0 dup accounts. Nulls/invalid: 0. Out-of-set categories: 0.
+  - Referential integrity: 0 orphans (from/to account, risk, labels).
+  - Risk consistency vs Phase 6: 735,211 checked, **0 mismatches**, 0 missing.
+  - Tests: **10 passed**. Ingestion ~31 min (5M upserts) within 7.6 GiB.
+  - Meaning: a reliable, reproducible, idempotent relational layer now holds all operational data + risk scores; labels isolated.
+- **Errors & handling:** (1) `account_id` is 21 chars (`acct_`+16) — widened `String(20)`→`String(21)` in model+migration, recreated schema. (2) Host port 5432 taken by an unrelated container — moved to 5433 via `.env`. (3) A test's raw INSERT omitted NOT NULL `is_duplicate` — fixed the test (production always supplies it). No production data issue.
+- **Decisions & alternatives:** Reused documented `make_account_id` (composite identity preserved); labels in a separate table (no leakage into risk/serving); `ON CONFLICT DO NOTHING` for idempotency (vs staging-table swap); host 5433 to avoid conflict.
+- **Remember:** Widen ID columns to 21 for `acct_` ids; keep tests on `aml_test`; verify counts with real SQL, never fabricate.
+- **Interview Q&A:**
+  - *How is ingestion idempotent?* `INSERT ... ON CONFLICT (pk) DO NOTHING` per batch; reruns insert 0.
+  - *How are labels kept from leaking?* Operational + risk tables carry no label; labels live in their own table for offline eval only.
+  - *Why 5433?* Default 5432 was occupied by another local container; configurable via `.env`.
+
+---
+
+### Task 19 — Phase 8: LangGraph Multi-Agent Investigation — **DONE** (verified 2026-12-03)
+
+- **What we did:** Built a DB-grounded LangGraph workflow investigating one transaction id: 1 controller (Orchestrator) + 6 deterministic workers (Transaction, Risk, Graph, Pattern, Evidence Verification, Report). Provider-independent LLM (deterministic default; optional Ollama) only explains verified evidence and formats the report, with validation + fallback. Read-only worker DB access (`SET TRANSACTION READ ONLY`), controlled persistence into existing `investigations`/`investigation_events` after final state, strict temporal cutoff (`timestamp < target`), no label use. `app/agents/*`, `app/schemas/phase8.py`, `scripts/Dockerfile.phase8`, `requirements_phase8.txt`, `tests/test_phase8.py`, `docs/phase8_agents.md`.
+- **Why it was necessary:** Master guide §8 needs a multi-agent, evidence-traceable investigation layer over the Phase 1–7 data.
+- **Why at this stage:** All data/ML/DB layers exist; agents are the decision-support layer before any API/UI (Phase 9/10).
+- **Technologies/concepts:** LangGraph StateGraph, Pydantic v2 structured state, read-only DB transactions, bounded parameterized SQL, provider-independent LLM with deterministic fallback, prompt-injection defense. (Primer §3.10/3.11.)
+- **Actual output & meaning (verified):** End-to-end runs succeed for scored, unscored, and invalid txns. Read-only write blocked; cutoff excludes same-timestamp/future; unscored txn yields has_score=false (no invented score); malformed/unavailable LLM falls back to deterministic; prompt-injection text does not change the decision-support conclusion. Tests: **12 passed** on isolated `aml_test`. Image `aml-py8` (Python 3.11.18; langgraph 0.2.60, langchain-core 0.3.28, pydantic 2.9.2, httpx 0.27.2).
+- **Errors & handling:** (1) LangGraph node names collided with state keys -> renamed nodes. (2) `graph.invoke` returns a dict -> re-validated into `InvestigationState`. (3) Test seed needed a flush before FK-dependent labels and a shorter injection string (varchar 32). Fixed in tests only.
+- **Decisions & alternatives:** Reused Phase 7 investigation tables (no migration 0002); read-only via `SET TRANSACTION READ ONLY` (no new role); deterministic default LLM (Ollama optional); 7 components per approved design.
+- **Remember:** Workers are read-only and deterministic; LLM explains only; cutoff is strict `<`; most txns have no stored score; never claim GraphSAGE inference.
+- **Interview Q&A:**
+  - *Is this real multi-agent?* Yes — a LangGraph controller routes six distinct DB-grounded workers with a bounded verify/rework loop, not one LLM repeating itself.
+  - *How is temporal safety enforced?* Every context query uses `timestamp < target`; same-timestamp and future rows excluded.
+  - *What if no LLM?* Deterministic report is produced; Ollama is optional and only formats verified evidence.
+
+---
+
+### Task 20 — Phase 9: FastAPI Backend + React Frontend — **DONE** (verified 2026-12-03)
+
+- **What we did:** Built a full web app around the Phase 8 engine. Backend (FastAPI, image `aml-py9`): bcrypt+JWT auth (access token only), RBAC (analyst/admin), dashboard (real SQL counts + coverage), transaction explorer/detail + risk (verbatim Phase 6 values, explicit unavailable), investigation APIs wrapping `run_investigation` (row-lock duplicate guard, BackgroundTasks, accurate status, notes/events/report). Migration `0002_users` (additive) + idempotent `seed_admin.py`. Frontend (React+Vite+TS, nginx): 8 pages, sidebar, risk badges, loading/empty/error, JWT client. Compose: db (volume preserved) + api + frontend with healthchecks. `app/core|api|services`, `app/schemas/api.py`, `alembic/versions/0002_users.py`, `scripts/{Dockerfile.api,requirements_api.txt,seed_admin.py}`, `frontend/*`, `tests/test_api.py`, `docs/phase9_{backend,frontend,api}.md`.
+- **Why it was necessary:** Master guide §9–10 need API + UI for analysts to search, score, investigate, and review reports.
+- **Why at this stage:** Data/ML/DB/agents (Ph1–8) exist; API/UI is the presentation layer before hardening (Ph10).
+- **Technologies/concepts:** FastAPI, Pydantic v2, JWT (HS256), bcrypt, RBAC, SQLAlchemy read-only sessions, BackgroundTasks, React/Vite/TS, nginx reverse proxy, Docker Compose. (Primer §3.12.)
+- **Actual output & meaning (verified):** Backend **9/9 tests** on isolated `aml_test`; frontend **1/1** + `vite build` OK; Compose `up` healthy (db/api/frontend); E2E via nginx proxy: login→dashboard (5,078,345 txns, 14.4774% coverage)→txn risk Low. No Phase 1–8 code/artifacts/DB data changed; prod `aml` untouched by tests.
+- **Errors & handling:** (1) `aml_test` already had 0001 tables (Phase 8 create_all) → `alembic stamp 0001` then upgrade. (2) JSONB insert of report datetime → `model_dump(mode="json")`. (3) Frontend build context included node_modules symlinks → `.dockerignore`. (4) Host ports 5432/8000 taken → 5433/8001. (5) Host blocks native `.node` (WDAC) → build/test frontend in Linux container.
+- **Decisions & alternatives:** No refresh tokens; no per-user ownership (schema lacks it); BackgroundTasks (no Redis/Celery); migration 0002 for users; new run allowed after completion.
+- **Remember:** Workers read-only; labels never exposed; scores verbatim; tests on `aml_test`; native modules need Docker.
+- **Interview Q&A:**
+  - *How is auth secured?* bcrypt hashes + short-lived HS256 JWT + RBAC; secrets in env.
+  - *Does the API reimplement investigations?* No — it calls Phase 8 `run_investigation` in BackgroundTasks and persists status/events.
+  - *How are duplicates handled?* Txn-row lock + active-investigation check returns the existing one; new run allowed after completion.
+
+---
+
 ## 5. Current Progress Summary
 
 | Area | Status | Notes |
@@ -493,33 +550,42 @@ Each entry uses the mandatory format: What / Why / Why now / Technologies / Actu
 | Database strategy | **DONE (design)** | `reports/database_strategy.md` |
 | torch / torch_geometric / sqlalchemy (native) | **BLOCKED** | WinError 4551 on 3.14.5 and 3.11.9 |
 | Docker DLL bypass / ML env | **DONE** | Verified 2026-12-02: `python:3.11-slim` imports torch 2.15.0+cpu + PyG 2.8.1, GraphSAGE forward pass OK (`reports/docker_ml_environment_test.md`) |
-| PostgreSQL server | **PLANNED** | Only psycopg2 import verified; not operational |
+| PostgreSQL server | **DONE** | Phase 7: local PG16 via Docker Compose (host 5433); operational `aml` + isolated `aml_test`; 10/10 tests (`docs/phase7_postgresql.md`) |
+| PostgreSQL ingestion | **DONE** | Phases 1+6 loaded (accounts 518,581; txns 5,078,345; risk 735,211; labels 5,078,345); idempotent; 0 orphans; risk consistency 0 mismatches (`reports/phase7/`) |
 | Schema validator / Parquet pipeline | **DONE** | Phase 1 pipeline PASS; `data/processed/hi_small_v1/*.parquet`; 9/9 tests (`docs/phase1_pipeline.md`) |
 | Tabular models (LR/RF/XGB) | **DONE** | Trained & evaluated on time-split; `models/phase2_v1/`, `reports/phase2_*`; 11/11 tests (`docs/phase2_features.md`) |
 | Model evaluation (Phase 3) | **DONE** | `reports/phase3/` (PR curves, confusion, threshold sensitivity, precision@K, importance); 6/6 tests; XGBoost recommended |
 | Anomaly detection (Phase 5) | **DONE** | `reports/phase5/`, `models/phase5_v1/`; IF/LOF/robust near-random vs XGBoost; 8/8 tests (`docs/phase5_anomaly_detection.md`) |
 | GraphSAGE training (Phase 4) | **DONE** | `reports/phase4/`, `models/phase4_v1/`; transaction-edge classifier, validation threshold |
 | Hybrid risk scoring (Phase 6) | **DONE** | `reports/phase6/`, `models/phase6_v1/`; A–E ablation, champion XGBoost-only (fusion did not beat it); 7/7 tests (`docs/phase6_hybrid_risk.md`) |
-| LangGraph agents + Ollama | **PLANNED** | Not implemented; Ollama not installed |
-| FastAPI service | **PLANNED** | Not implemented |
-| React/TypeScript dashboard | **PLANNED** | Not implemented |
-| Docker Compose full stack | **PLANNED** | Not implemented; 7.648 GiB cap noted |
+| LangGraph agents + Ollama | **DONE (agents; LLM optional)** | Phase 8: 7-component LangGraph investigation, deterministic default, optional Ollama; read-only + audited; 12/12 tests (`docs/phase8_agents.md`). Ollama not installed (optional). |
+| FastAPI service | **DONE** | Phase 9: JWT+RBAC, dashboard, transactions/risk, investigations (wraps Phase 8); 9/9 tests (`docs/phase9_backend.md`) |
+| React/TypeScript dashboard | **DONE** | Phase 9: 8 pages, Vite/TS, nginx; 1/1 test + build (`docs/phase9_frontend.md`) |
+| Docker Compose full stack | **DONE (local)** | Phase 9: db+api+frontend, healthchecks, volume preserved; 7.648 GiB cap noted |
+| Final integration & hardening | **DONE** | Phase 10: full audit, E2E workflows A–E, security/perf/deployment audits, frontend healthcheck fix; 39/39 tests (`reports/phase10/`, `docs/phase10_hardening.md`) |
 
-**Phases 1–6 are complete: tabular (LR/RF/XGB), GraphSAGE, anomaly, and the hybrid risk engine are trained/evaluated with metrics recorded in their reports. No agent, API, or frontend exists yet, and no real-world accuracy is claimed (synthetic data). The hybrid did not outperform XGBoost alone.**
+**Phases 1–10 are complete: tabular (LR/RF/XGB), GraphSAGE, anomaly, hybrid risk engine, a local PostgreSQL data layer, a LangGraph multi-agent investigation workflow, a full FastAPI + React web app (JWT/RBAC, dashboard, explorer, investigations), and final integration/hardening/deployment validation. No real-world accuracy is claimed (synthetic data). The hybrid did not outperform XGBoost alone.**
+
+### Task 21 — Phase 10: Final Integration, Hardening, Testing & Deployment — **DONE** (verified 2026-12-03)
+- **Audit (Stage 1):** Ran actual suites — API+Phase8 22, Phase7 10, Phase6 7 (39 total). DB counts intact (accounts 518,581; txns 5,078,345; risk 735,211; labels 5,078,345; users; alembic `0002_users`). Confirmed **no `labels` reference in operational code**; `.env` gitignored; no secrets tracked.
+- **Integration (Stage 2):** Live-stack E2E — A (login→dashboard→search→detail→risk), B (investigation→completed, 3 events, report), C (unscored txn: no artificial score, limitation noted), D (invalid 401, analyst→admin 403, admin OK, missing/invalid token 401), E (restart api+frontend, 5 investigations/15 events persisted, migrations consistent). See `reports/phase10/integration_test_results.md`.
+- **Security (Stage 3):** Code/config review — no Critical/High; Medium items (least-privilege DB role, httpOnly token, port binding) documented as optional. `reports/phase10/security_audit.md`. No certification claimed.
+- **Performance (Stage 4):** Measured — dashboard 318ms, search 192ms, detail 20ms, investigation 66ms; no full loads; bundle ~177kB. `reports/phase10/performance_audit.md`.
+- **Deployment (Stage 5):** Compose validated; **fixed frontend healthcheck** (`localhost`→`127.0.0.1`, IPv6 mismatch); all services healthy. `reports/phase10/deployment_readiness.md`, `docs/phase10_hardening.md`, `README.md`.
 
 ---
 
 ## 6. Next Steps (in order)
 
 1. **PyTorch blocker resolved via Docker (DONE).** The verified `python:3.11-slim` path (`reports/docker_ml_environment_test.md`) is the execution environment for PyTorch/PyG. Native Windows venvs remain blocked and untouched.
-2. **Stand up PostgreSQL** (via Docker Compose) and verify a real connection — currently only the driver import works.
+2. **PostgreSQL (DONE).** Phase 7: local PG16 via Docker Compose (host 5433), schema + migrations, idempotent ingestion of Ph1+Ph6, validation PASS, 10/10 tests (`docs/phase7_postgresql.md`, `reports/phase7/`).
 3. **Schema validator + chunked CSV → Parquet pipeline (DONE).** Outputs in `data/processed/hi_small_v1/`; proceed to feature engineering next.
 4. **Feature engineering (DONE)** + **tabular baselines (DONE)** — causal features and LR/RF/XGB trained & evaluated (`docs/phase2_features.md`, `reports/phase2_*`).
 5. **Model evaluation (DONE)** — Phase 3 metrics, curves, threshold sensitivity, precision@K, recommendation: XGBoost (`reports/phase3/`).
 6. **Anomaly detection (DONE)** — Phase 5 IF/LOF/robust; near-random vs XGBoost (`reports/phase5/`).
-7. **Hybrid risk engine** (Phase 6) — combine tabular + anomaly (+ graph) with calibration/ablation.
+7. **Hybrid risk engine (DONE)** — Phase 6 A–E ablation; champion XGBoost-only (`reports/phase6/`).
 8. **Graph construction + GraphSAGE** (Phases 4–5) already done; revisit only if hybrid needs it.
-9. **Only after 1–8:** build the LangGraph/Ollama agent layer, FastAPI service, React dashboard, and full Docker Compose stack.
+9. **Agent layer (DONE, Phase 8)** — LangGraph multi-agent investigation (deterministic default, optional Ollama). **Next:** FastAPI service, React dashboard, full Docker Compose app stack (Phases 9–10).
 
 ---
 

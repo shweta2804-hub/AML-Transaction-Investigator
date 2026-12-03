@@ -1,0 +1,3 @@
+FROM aml-py7
+COPY scripts/requirements_phase8.txt /app/scripts/requirements_phase8.txt
+RUN pip install --no-cache-dir -r /app/scripts/requirements_phase8.txt

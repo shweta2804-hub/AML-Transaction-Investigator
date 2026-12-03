@@ -1,0 +1,5 @@
+# Phase 7 — PostgreSQL data layer (ingestion, models, migrations, validation).
+# Extends aml-py5 (pandas + pyarrow + torch stack) with the DB driver/ORM.
+psycopg2-binary==2.9.10
+SQLAlchemy==2.0.36
+alembic==1.14.0

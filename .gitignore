@@ -59,3 +59,8 @@ desktop.ini
 
 # ---- OS ----
 $RECYCLE.BIN/
+
+# ---- Phase 9 frontend ----
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/

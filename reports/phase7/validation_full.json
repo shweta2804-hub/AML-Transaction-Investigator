@@ -1,0 +1,133 @@
+{
+  "source": {
+    "accounts": 518581,
+    "transactions": 5078345,
+    "labels": 5078345,
+    "risk": 735211
+  },
+  "ingestion": {
+    "accounts_source": 518581,
+    "accounts_inserted": 518581,
+    "accounts_skipped": 0,
+    "transactions_source": 5078345,
+    "transactions_inserted": 5078345,
+    "transactions_skipped": 0,
+    "risk_source": 735211,
+    "risk_inserted": 735211,
+    "risk_skipped": 0,
+    "labels_source": 5078345,
+    "labels_inserted": 5078345,
+    "labels_skipped": 0,
+    "db_accounts": 518581,
+    "db_transactions": 5078345,
+    "db_transaction_risk_scores": 735211,
+    "db_labels": 5078345,
+    "elapsed_s": 1888.2,
+    "status": "PASS"
+  },
+  "db_counts": {
+    "accounts": 518581,
+    "transactions": 5078345,
+    "transaction_risk_scores": 735211,
+    "labels": 5078345,
+    "investigations": 0,
+    "investigation_events": 0
+  },
+  "duplicates": {
+    "transactions_is_duplicate_true": 9,
+    "accounts_dup_bank_number": 0
+  },
+  "nulls_invalids": {
+    "txn_null_id": 0,
+    "txn_null_ts": 0,
+    "risk_null_score": 0,
+    "risk_category_out_of_set": 0
+  },
+  "referential_integrity": {
+    "txn_from_orphan": 0,
+    "txn_to_orphan": 0,
+    "risk_orphan": 0,
+    "labels_orphan": 0
+  },
+  "risk_consistency": {
+    "checked": 735211,
+    "mismatches": 0,
+    "missing_in_db": 0,
+    "consistent": true
+  },
+  "indexes": [
+    {
+      "name": "accounts_pkey",
+      "def": "CREATE UNIQUE INDEX accounts_pkey ON public.accounts USING btree (account_id)"
+    },
+    {
+      "name": "alembic_version_pkc",
+      "def": "CREATE UNIQUE INDEX alembic_version_pkc ON public.alembic_version USING btree (version_num)"
+    },
+    {
+      "name": "investigation_events_pkey",
+      "def": "CREATE UNIQUE INDEX investigation_events_pkey ON public.investigation_events USING btree (event_id)"
+    },
+    {
+      "name": "investigations_pkey",
+      "def": "CREATE UNIQUE INDEX investigations_pkey ON public.investigations USING btree (investigation_id)"
+    },
+    {
+      "name": "ix_events_investigation_id",
+      "def": "CREATE INDEX ix_events_investigation_id ON public.investigation_events USING btree (investigation_id)"
+    },
+    {
+      "name": "ix_investigations_status",
+      "def": "CREATE INDEX ix_investigations_status ON public.investigations USING btree (status)"
+    },
+    {
+      "name": "ix_investigations_txn_id",
+      "def": "CREATE INDEX ix_investigations_txn_id ON public.investigations USING btree (txn_id)"
+    },
+    {
+      "name": "ix_risk_category",
+      "def": "CREATE INDEX ix_risk_category ON public.transaction_risk_scores USING btree (category)"
+    },
+    {
+      "name": "ix_risk_hybrid_score",
+      "def": "CREATE INDEX ix_risk_hybrid_score ON public.transaction_risk_scores USING btree (hybrid_score)"
+    },
+    {
+      "name": "ix_transactions_from_account_id",
+      "def": "CREATE INDEX ix_transactions_from_account_id ON public.transactions USING btree (from_account_id)"
+    },
+    {
+      "name": "ix_transactions_from_account_ts",
+      "def": "CREATE INDEX ix_transactions_from_account_ts ON public.transactions USING btree (from_account_id, \"timestamp\")"
+    },
+    {
+      "name": "ix_transactions_timestamp",
+      "def": "CREATE INDEX ix_transactions_timestamp ON public.transactions USING btree (\"timestamp\")"
+    },
+    {
+      "name": "ix_transactions_to_account_id",
+      "def": "CREATE INDEX ix_transactions_to_account_id ON public.transactions USING btree (to_account_id)"
+    },
+    {
+      "name": "ix_transactions_to_account_ts",
+      "def": "CREATE INDEX ix_transactions_to_account_ts ON public.transactions USING btree (to_account_id, \"timestamp\")"
+    },
+    {
+      "name": "labels_pkey",
+      "def": "CREATE UNIQUE INDEX labels_pkey ON public.labels USING btree (txn_id)"
+    },
+    {
+      "name": "transaction_risk_scores_pkey",
+      "def": "CREATE UNIQUE INDEX transaction_risk_scores_pkey ON public.transaction_risk_scores USING btree (txn_id)"
+    },
+    {
+      "name": "transactions_pkey",
+      "def": "CREATE UNIQUE INDEX transactions_pkey ON public.transactions USING btree (txn_id)"
+    },
+    {
+      "name": "uq_accounts_bank_number",
+      "def": "CREATE UNIQUE INDEX uq_accounts_bank_number ON public.accounts USING btree (bank_id, account_number)"
+    }
+  ],
+  "status": "PASS"
+}

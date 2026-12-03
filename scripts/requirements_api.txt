@@ -1,0 +1,7 @@
+# Phase 9 — FastAPI backend deps (CPU-only, local-first).
+# Extends aml-py8 (langgraph + pydantic + psycopg2 + SQLAlchemy + alembic).
+fastapi==0.115.6
+uvicorn[standard]==0.32.1
+PyJWT==2.9.0
+passlib==1.7.4
+bcrypt==4.0.1
